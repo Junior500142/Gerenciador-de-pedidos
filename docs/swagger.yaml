@@ -1,0 +1,287 @@
+openapi: 3.0.0
+info:
+  title: API de Gerenciamento de Pedidos
+  description: API RESTful para gerenciar pedidos, com operações CRUD, mapping de dados e autenticação JWT.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+    description: Servidor Local
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ItemInput:
+      type: object
+      properties:
+        idItem:
+          type: string
+          description: ID do item/produto.
+          example: "2434"
+        quantidadeItem:
+          type: integer
+          description: Quantidade do item.
+          example: 1
+        valorItem:
+          type: number
+          format: float
+          description: Valor unitário do item.
+          example: 1000
+      required:
+        - idItem
+        - quantidadeItem
+        - valorItem
+    OrderInput:
+      type: object
+      properties:
+        numeroPedido:
+          type: string
+          description: Número do pedido de entrada (ex: v10089015vdb-01 ).
+          example: "v10089015vdb-01"
+        valorTotal:
+          type: number
+          format: float
+          description: Valor total do pedido.
+          example: 10000
+        dataCriacao:
+          type: string
+          format: date-time
+          description: Data e hora de criação do pedido.
+          example: "2023-07-19T12:24:11.5299601+00:00"
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemInput'
+      required:
+        - numeroPedido
+        - valorTotal
+        - dataCriacao
+        - items
+    ItemOutput:
+      type: object
+      properties:
+        productId:
+          type: string
+          description: ID do produto após o mapping.
+          example: "2434"
+        quantity:
+          type: integer
+          description: Quantidade do item.
+          example: 1
+        price:
+          type: number
+          format: float
+          description: Preço unitário do item.
+          example: 1000
+    OrderOutput:
+      type: object
+      properties:
+        _id:
+          type: string
+          description: ID gerado pelo MongoDB.
+        orderId:
+          type: string
+          description: ID do pedido após o mapping (ex: v10089015vdb).
+          example: "v10089015vdb"
+        value:
+          type: number
+          format: float
+          description: Valor total do pedido.
+          example: 10000
+        creationDate:
+          type: string
+          format: date-time
+          description: Data de criação no formato ISO.
+          example: "2023-07-19T12:24:11.529Z"
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemOutput'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+paths:
+  /auth/token:
+    get:
+      tags:
+        - Autenticação
+      summary: Gera um token JWT de demonstração
+      description: Rota para obter um token JWT necessário para acessar as rotas de pedidos.
+      responses:
+        '200':
+          description: Token gerado com sucesso.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  token:
+                    type: string
+                    example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+
+  /order:
+    post:
+      tags:
+        - Pedidos
+      summary: Cria um novo pedido
+      description: Recebe o JSON de entrada, realiza o mapping e salva o pedido no banco de dados.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderInput'
+      responses:
+        '201':
+          description: Pedido criado com sucesso.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  order:
+                    $ref: '#/components/schemas/OrderOutput'
+        '400':
+          description: Dados inválidos.
+        '401':
+          description: Não autorizado (Token ausente).
+        '403':
+          description: Proibido (Token inválido).
+
+  /order/list:
+    get:
+      tags:
+        - Pedidos
+      summary: Lista todos os pedidos
+      description: Retorna uma lista de todos os pedidos cadastrados.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de pedidos.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderOutput'
+        '401':
+          description: Não autorizado (Token ausente).
+        '403':
+          description: Proibido (Token inválido).
+
+  /order/{orderId}:
+    get:
+      tags:
+        - Pedidos
+      summary: Obtém os dados de um pedido específico
+      description: Busca um pedido pelo seu orderId.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: orderId
+          schema:
+            type: string
+          required: true
+          description: O ID do pedido (ex: v10089016vdb).
+      responses:
+        '200':
+          description: Dados do pedido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderOutput'
+        '404':
+          description: Pedido não encontrado.
+        '401':
+          description: Não autorizado (Token ausente).
+        '403':
+          description: Proibido (Token inválido).
+
+    put:
+      tags:
+        - Pedidos
+      summary: Atualiza um pedido existente
+      description: Atualiza um pedido pelo seu orderId, utilizando o mesmo formato de entrada da criação.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: orderId
+          schema:
+            type: string
+          required: true
+          description: O ID do pedido a ser atualizado (ex: v10089016vdb).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderInput'
+      responses:
+        '200':
+          description: Pedido atualizado com sucesso.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  order:
+                    $ref: '#/components/schemas/OrderOutput'
+        '400':
+          description: Dados inválidos ou ID inconsistente.
+        '404':
+          description: Pedido não encontrado.
+        '401':
+          description: Não autorizado (Token ausente).
+        '403':
+          description: Proibido (Token inválido).
+
+    delete:
+      tags:
+        - Pedidos
+      summary: Exclui um pedido
+      description: Exclui um pedido pelo seu orderId.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: orderId
+          schema:
+            type: string
+          required: true
+          description: O ID do pedido a ser excluído (ex: v10089016vdb).
+      responses:
+        '200':
+          description: Pedido excluído com sucesso.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  order:
+                    $ref: '#/components/schemas/OrderOutput'
+        '404':
+          description: Pedido não encontrado.
+        '401':
+          description: Não autorizado (Token ausente).
+        '403':
+          description: Proibido (Token inválido).
